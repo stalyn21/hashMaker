@@ -34,3 +34,8 @@
 
 #folders 
 .vscode
+
+# Binaries built by the commands in the README
+bruteForce/code/bruteForce
+keccak/keccak
+setTransaction/setTransaction

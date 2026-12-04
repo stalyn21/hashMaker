@@ -1,64 +1,77 @@
-# Hash-Maker in the Blockchain
-## Idea
-Finding zeros modifying the nonce.
+# hashMaker: how long it takes to find a proof-of-work nonce
 
-Our goal is to see which of the 3 algorithms is best for finding hash with zeros at the beginning of it.
+**[Versión en español](README.es.md)**
 
-### Importance
-A nonce is a cryptographic input value which must never repeat within a given context. Nonces are important for the security of many cryptographic building blocks, such as stream ciphers, block cipher modes of operation, and message authentication codes. Nonetheless, the correct generation of nonces is rarely discussed in the cryptographic literature.
+> **Archived.** A course exercise from May 2020, kept as it was written. The code still compiles and runs, but the measurements have the problems listed in [Known issues](#known-issues), so the graphs should not be read as a benchmark.
 
-## Documentation 
-All these codes are a small part of the following algorithms, which you can find in https://github.com/Rytisgit/Hashing (setTransaction), https://github.com/peakstack/Simple-Blockchain (keccak), and a information security practice dictated by Oscar Chang (brute force). Furthermore, these codes were adapted for our purposes.
+In a proof-of-work blockchain, a block is accepted when its hash starts with a given number of zeros (the *difficulty*). The only way to get there is to keep changing a field of the block, the *nonce*, and hash again. This exercise ran that search with three different hash functions and timed it at difficulties 1 to 5.
 
-## Algorithms
+## The three programs
 
-### Brute Force
-It is a technique that allows you to test all possible combinations until you find the word or readable text that was encrypted. Brute Force Attack: A word length, Encrypted word, Algorithm or encryption function.
+| Folder | Hash function | What the search changes | Difficulty |
+|---|---|---|---|
+| [`bruteForce/`](bruteForce/code) | Teaching hash written by Prof. Oscar Chang for the course (20 hex digits, not cryptographic) | One random printable character at a random position of a 20-character nonce field | Leading hex zeros; fixed at 5 in the code |
+| [`keccak/`](keccak) | Keccak-256 | A counter (`nonce = 1, 2, 3…`) | Leading hex zeros; grows by one every 3 blocks |
+| [`setTransaction/`](setTransaction) | The hashing algorithm of [Rytisgit/Hashing](https://github.com/Rytisgit/Hashing) | A counter, over 5 sets of transactions | Leading `0` characters in a 64-symbol alphabet |
 
-The calculation of the nonce is carried out in a forced way, or what is the same: large amounts of computing resources are required and also time, so achieving this value requires the most possible computing resources
+All three are brute-force searches: what really changes between them is the cost of each hash function and how likely each hash is to start with zeros.
 
-### Set Transaction
-Based principally on :
-To use high precision fractional digits gotten from each symbol by high power root to mutate to whole current hash. The nonce is always the sender's transaction count.
+## Build and run
 
-Receiving a transaction doesn't affect the nonce. When a transaction is processed, all pending transactions with a nonce lower than the confirmed transaction are cancelled. For these reason they are intimately relacionated.
+Each program is built and run from its own folder (Linux, g++):
 
+```bash
+cd bruteForce/code && g++ -O2 bruteForce.cpp -o bruteForce && ./bruteForce   # reads blockchain_0.txt
+cd keccak && g++ -O2 *.cpp -o keccak && ./keccak
+cd setTransaction && g++ -O2 setTransaction.cpp -o setTransaction && ./setTransaction
+```
 
-### Keccak
-It is based on the sponge construction. In Keccak, the underlying function is a permutation chosen in a set of seven Keccak-f  permutations, denoted Keccak-f[b], where  b∈{25,50,100,200,400,800,1600} is the width of the permutation. The width of the permutation is also the width of the state in the sponge construction. All information about this, you can found in it [here](https://keccak.team/keccak_specs_summary.html)
+Checked in 2026 with GCC 16: all three compile without warnings and run. `bruteForce` and `keccak` finish in about 10 seconds; `setTransaction` keeps mining for many minutes (stop it with Ctrl+C). Some of the program output is in Spanish.
 
-## General Issues
+## Results from 2020
 
-### Vulnerability of nonce-based systems
-The nonce reset problem. While ensuring that nonces never repeat is trivial in theory, practical systems can suffer from accidental or even malicious resets which can wipe out the nonce generators current state.
+The times were typed by hand into [`images/graphic.py`](images/graphic.py), which draws the graphs (about 10 runs per difficulty, average, logarithmic scale).
 
-### To avoid collisions (memory)
-The nonce length has to be large, which may be problematic particularly in light-weight cryptographic systems with limited memory or bandwidth.
+| Brute force | Keccak | Set Transaction |
+|---|---|---|
+| ![Brute force](images/bruteForce.png) | ![Keccak](images/keccak.png) | ![Set Transaction](images/setTransaction.png) |
 
-### An unexpected power-down 
-It can mean the loss of all information that was not stored in non-volatile memory (Virtual Memory), storing the nonce to Flash memory or a hard disk is not an option.
+![The three together](images/comparativeAlgorithms.png)
 
-## Result and discussions
+## Known issues
 
-All times are just of the nonce and hash calculation. 
+Found when the repository was reviewed in 2026. The code and data were left as they were.
 
-![bruteFroce](https://github.com/stalyn21/hashMaker/blob/master/images/bruteForce.png)
+**In the data (`images/graphic.py`):**
+- Brute force, difficulty 4: `4,000` was meant to be `4.000`, but in Python it is two values, `4` and `0`. That row has 11 values instead of 10, and its average is 4.065 s instead of 4.472 s.
+- Brute force and Keccak at difficulty 1 share 5 identical times (0.001236, 0.000148, 0.001646, 0.000633, 0.000332): likely copied from one row to the other.
+- Set Transaction, difficulties 2 and 3: the last value of both rows is `0.06745`, the last value of difficulty 1. At difficulty 3 it sits next to values of 20–300 s, so it looks like a filler.
 
-The magnitude of getting the nonce is based on brute force iteration after iteration
+**In the measurements:**
+- In `keccak/main.cpp`, `t0` is reset for every block, so the time printed for each difficulty is that of a single block, not of the three.
+- The difficulties are not comparable: one leading zero is 1 chance in 16 for a hex hash and 1 in 64 for the Set Transaction alphabet.
+- Each program times something different (printing included in some), with a single process and `clock()`.
 
-![keccak](https://github.com/stalyn21/hashMaker/blob/master/images/keccak.png)
+**In the code:**
+- `bruteForce` prints `noce: ` with no value: the nonce is kept in a `char[1]` without a terminating zero, which is also undefined behavior.
 
-The probability of getting such a nonce in polynomial time is low
+## Authors
 
-![setTransaction](https://github.com/stalyn21/hashMaker/blob/master/images/setTransaction.png)
+Developed by **Stalyn Chancay**, **Bryan Chamorro** and **Jaime Astudillo** for the course taught by **Prof. Oscar Chang, PhD**, in 2020.
 
-The fact that the method use an POW function increase the magnitude of the complexity problem, and if we adding the proofs that verify all process increase as you can see on the grafic. Most important the precursor of this method have efficiency if this is compared with every element of the queue that was generated
+## Third-party code
 
-![comparativeAlgorithms](https://github.com/stalyn21/hashMaker/blob/master/images/comparativeAlgorithms.png)
+Most of the code was adapted from other people's work:
 
-It is easy to see the big difference but most important the difference that Keccak Algorithm implement to moving Bytes
-Increasing the power of generate the nonce.
+| Files | Origin | License |
+|---|---|---|
+| `bruteForce/code/` | Course material by Prof. Oscar Chang (April 2020), modified by the authors | Not stated |
+| `keccak/keccak.cpp`, `keccak/keccak.h` | [Stephan Brumme's hash library](https://create.stephan-brumme.com/hash-library/), changed by peakstack | zlib-style, see the file header |
+| `keccak/block.*`, `keccak/blockchain.*`, `keccak/main.cpp` | [peakstack/Simple-Blockchain](https://github.com/peakstack/Simple-Blockchain), adapted | MIT |
+| `setTransaction/` | [Rytisgit/Hashing](https://github.com/Rytisgit/Hashing) and [Rytisgit/BlockChain](https://github.com/Rytisgit/BlockChain) by Rytis Petronis, adapted | Not stated |
 
+Because part of the code has no stated license, this repository does not add one: each file keeps the terms of its original author.
 
 ## References
-All the information collected is [here](https://github.com/stalyn21/hashMaker/blob/master/info/links.txt)
+
+The links collected during the course are in [`info/links.txt`](info/links.txt). Keccak specification: [keccak.team](https://keccak.team/keccak_specs_summary.html).
